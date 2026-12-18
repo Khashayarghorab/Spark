@@ -8,11 +8,9 @@ A shared research GPU workstation has several front doors. Someone can start a n
 
 ## Workstation hardware
 
-Spark Control runs on the NVIDIA DGX Spark shown here. Select a photo for the full-size view.
+![DGX Spark in its black 3D-printed stand on the left, with separate views of the workstation and stand on the right](docs/dgx-spark-product.png)
 
-| DGX Spark in its stand | Workstation | Stand |
-| --- | --- | --- |
-| [![Front view of the DGX Spark fitted into the black stand](docs/dgx-spark-in-stand.jpg)](docs/dgx-spark-in-stand.jpg) | [![DGX Spark on the desk with the chassis and front grille visible](docs/dgx-spark.jpg)](docs/dgx-spark.jpg) | [![Empty black stand showing its open frame](docs/workstation-stand.jpg)](docs/workstation-stand.jpg) |
+*The NVIDIA DGX Spark and its 3D-printed stand. Product image adapted from the project photos using AI.*
 
 ## Source code
 
