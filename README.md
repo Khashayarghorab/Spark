@@ -2,7 +2,20 @@
 
 A shared research GPU workstation has several front doors. Someone can start a notebook in JupyterHub, run a job over SSH, or work in a remote desktop. Spark Control gives researchers a common view of the machine and lets administrators manage access and resources across those sessions.
 
-**Explore the dashboard** · Download [the single-file demo](demo.html) and open it in a browser. It illustrates the resource view with fictional sessions and usage figures. It works offline.
+![Spark Control overview with workstation health, active sessions, and CPU, memory, and GPU history](docs/dashboard.png)
+
+*The actual dashboard rendered with fictional researchers and sample measurements.*
+
+## Source code
+
+- [Python service](spark-status/spark_status.py) — collects metrics, serves the API, records usage, and coordinates administrative actions.
+- [Dashboard](spark-status/status.html) — the HTML, CSS, and JavaScript for the overview, charts, session views, and administration screens.
+- [Installation script](spark-status/install.sh) and [systemd unit](spark-status/spark-status.service) — install and supervise the service on the Linux workstation.
+- [JupyterHub migration](spark-status/spark-upgrade.sh) and [account management upgrade](spark-status/spark-upgrade-v4.sh) — deployment-specific migration scripts with rollback steps.
+
+The source uses example account names and hostnames. The scripts assume an existing Linux workstation with JupyterHub, Guacamole, systemd, and Cloudflare Access. Adapt the accounts, protected users, service paths, hostnames, and access settings for your environment before running them.
+
+**Explore the dashboard** Â· Download [the single-file demo](demo.html) and open it in a browser. It illustrates the resource view with fictional sessions and usage figures. It works offline.
 
 ## What the project does
 

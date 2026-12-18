@@ -1,0 +1,28 @@
+[Unit]
+Description=Spark Control: live status, per-user usage, login history and admin actions
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/spark-status/spark_status.py
+# Unix socket only. Mode 600, owned by root, so only cloudflared (root) can connect.
+Environment=SPARK_STATUS_SOCKET=/run/spark-status/web.sock
+Environment=SPARK_STATUS_PREFIX=status
+Environment=SPARK_STATUS_ADMINS=lead@example.invalid,director@example.invalid
+Environment=SPARK_STATUS_USERS=lab_lead,director,researcher_a,researcher_b,hostadmin
+RuntimeDirectory=spark-status
+RuntimeDirectoryMode=0700
+StateDirectory=spark-status
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+# Runs as root so it can read all processes, the journal, docker and nvidia-smi,
+# and stop research-account processes when an admin asks.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+# PrivateTmp is off so desktop pop-ups can reach the X display
+
+[Install]
+WantedBy=multi-user.target

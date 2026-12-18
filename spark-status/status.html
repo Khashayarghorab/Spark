@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Spark Control</title>
+<style>
+/* Layout: sticky top bar + tabs; each tab is a single column of panels; user details open in a right drawer. */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --raised:#f7f9f8; --ink:#16201c; --muted:#5d6a64; --faint:#8a968f; --line:#dbe1de;
+  --accent:#1f6f5c; --accent-soft:#dcefe8; --ok:#1d8a4e; --warn:#b26a00; --bad:#c23b2b; --info:#2c67b0;
+  --c-lab_lead:#1f9e8c; --c-director:#5466d6; --c-researcher_a:#e0742a; --c-researcher_b:#d1457a; --c-hostadmin:#7d8799; --c-other:#b9c2cc;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif; --mono:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;
+  --r:10px; --shadow:0 1px 2px rgba(16,32,28,.06),0 4px 16px rgba(16,32,28,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0d1311; --surface:#151c19; --raised:#1a2320; --ink:#e3eae6; --muted:#9aa8a1; --faint:#6f7c76; --line:#26302c;
+  --accent:#4cc3a2; --accent-soft:#173a30; --ok:#4cc27e; --warn:#e3a13c; --bad:#f07b6b; --info:#72aef0; --c-other:#4a5560;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25); color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;text-wrap:balance}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0 6px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--surface);font-weight:700;font-size:14px}
+.brand h1{font-size:17px;font-weight:650;letter-spacing:-.01em}
+.meta{font:12.5px var(--mono);color:var(--muted)}
+.right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.bad{background:var(--bad)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12.5px;background:var(--raised);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.btn.danger:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.btn.danger.solid{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12px;border-radius:6px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav a{color:var(--muted);text-decoration:none;font-weight:550;font-size:13.5px;padding:9px 12px;border-bottom:2px solid transparent;white-space:nowrap}
+nav a:hover{color:var(--ink)}
+nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav .count{font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:0 6px;margin-left:5px}
+
+main{padding:18px 0 60px}
+section.view{display:none;gap:14px}
+section.view.on{display:grid}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card-h h2{font-size:14.5px;font-weight:650}
+.card-h .right{margin-left:auto}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.grid3{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+
+/* banner + tiles */
+.banner{display:flex;align-items:center;gap:12px;border-radius:var(--r);padding:12px 16px;font-weight:600;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--faint)}
+.banner.ok{border-left-color:var(--ok)}.banner.warn{border-left-color:var(--warn)}.banner.bad{border-left-color:var(--bad)}
+.banner .sub{font-weight:400;color:var(--muted);font-size:13px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--faint)}
+.tile.ok::before{background:var(--ok)}.tile.warn::before{background:var(--warn)}.tile.bad::before{background:var(--bad)}
+.tile .l{font-size:12px;color:var(--muted)}
+.tile .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .s{font-size:12px;color:var(--faint)}
+
+/* status pills */
+.pill{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+.pill.unknown,.pill.off{color:var(--faint);background:color-mix(in srgb,var(--faint) 14%,transparent)}
+.pill.on{color:var(--accent);background:var(--accent-soft)}
+
+/* people */
+.online{display:flex;gap:10px;flex-wrap:wrap}
+.who{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:7px 11px 7px 7px;background:var(--raised);cursor:pointer}
+.who:hover{border-color:var(--accent)}
+.who.offline{opacity:.6}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;flex:none}
+.av.lg{width:44px;height:44px;font-size:18px}
+.who .n{font-weight:600;font-size:13px;line-height:1.2}
+.who .s{font-size:11.5px;color:var(--muted)}
+.people{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.person{cursor:pointer;display:grid;gap:12px;transition:border-color .15s}
+.person:hover{border-color:var(--accent)}
+.person .top{display:flex;gap:11px;align-items:center}
+.person .nm{font-weight:650}
+.person .un{font:12px var(--mono);color:var(--muted)}
+.chans{display:flex;gap:6px;flex-wrap:wrap}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.metric{background:var(--raised);border-radius:8px;padding:6px 8px}
+.metric .k{font-size:11px;color:var(--muted)}
+.metric .v{font-weight:650;font-variant-numeric:tabular-nums;font-size:14px}
+.last{font-size:12.5px;color:var(--muted)}
+.person .metrics{grid-template-columns:repeat(2,1fr)}
+
+/* tables */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th{font-size:11.5px;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--surface)}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+th.sort[data-dir="asc"]::after{content:" ▲";font-size:9px}
+th.sort[data-dir="desc"]::after{content:" ▼";font-size:9px}
+td.r,th.r{text-align:right}
+tr:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.ucell{display:inline-flex;align-items:center;gap:7px}
+.ucell i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.hot{color:var(--warn);font-weight:600}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input[type=search],.toolbar select{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--raised);min-width:0}
+.toolbar input[type=search]{flex:1 1 220px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+label.tg{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+
+/* charts */
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:7px 9px;font-size:12px;min-width:140px;display:none;z-index:3}
+.chart .tip .t{font-weight:600;margin-bottom:3px}
+.chart .tip div.row{display:flex;gap:8px;justify-content:space-between}
+.chart .tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.ax{fill:var(--faint);font-size:10.5px;font-family:var(--sans)}
+.gridl{stroke:var(--line)}
+
+/* checks */
+.checks{display:grid;gap:6px}
+.check{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.check:last-child{border:0}
+.check .k{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.check .d{grid-column:1;grid-row:2;color:var(--muted);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.check .d:empty{display:none}
+.check .pill{grid-column:2;grid-row:1}
+
+/* timeline */
+.tl{position:relative}
+.tl-row{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tl-row:last-child{border:0}
+.tl-name{display:flex;gap:7px;align-items:center;font-size:13px;font-weight:550;cursor:pointer}
+.tl-track{position:relative;height:34px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px),var(--line) calc(100%/12));border-radius:6px;background-color:var(--raised)}
+.tl-bar{position:absolute;height:9px;border-radius:3px;min-width:3px;cursor:pointer}
+.tl-bar.lab{top:3px}.tl-bar.desktop{top:13px}.tl-bar.ssh{top:23px}
+.tl-bar.open{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)}
+.tl-now{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);opacity:.6}
+.tl-axis{display:grid;grid-template-columns:130px 1fr;gap:10px;font-size:11px;color:var(--faint)}
+.tl-axis .ticks{position:relative;height:16px}
+.tl-axis .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.chan-key{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.chan-key span{display:inline-flex;gap:6px;align-items:center}
+.chan-key b{display:inline-block;width:18px;height:8px;border-radius:3px}
+
+/* events */
+.day{font-size:12px;font-weight:650;color:var(--muted);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.ev{display:grid;grid-template-columns:64px 22px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ev .tm{font:12.5px var(--mono);color:var(--muted)}
+.ev .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.ic.lab{background:#2c7fb8}.ic.desktop{background:#7b5cc4}.ic.ssh{background:#3d8a5a}.ic.system{background:#7d8799}.ic.admin{background:var(--bad)}
+.ev .kind{font-size:12px}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(8,14,12,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+.scrim.on{opacity:1;pointer-events:auto}
+aside.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:31;transform:translateX(102%);transition:transform .22s ease;display:flex;flex-direction:column}
+aside.drawer.on{transform:none}
+.dh{display:flex;gap:12px;align-items:center;padding:16px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.dh h2{font-size:18px}
+.dh .x{margin-left:auto}
+.db{overflow-y:auto;padding:16px 18px 40px;display:grid;gap:14px}
+.danger-zone{border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line))}
+.danger-zone .acts{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:12.5px;color:var(--muted)}
+
+/* modal + toast */
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--surface);color:var(--ink);width:min(480px,calc(100% - 32px));box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(8,14,12,.45)}
+.mh{padding:18px 20px 6px}
+.mh h3{font-size:17px}
+.mb{padding:4px 20px 8px;display:grid;gap:10px;font-size:14px}
+.mb ul{margin:0;padding-left:18px;color:var(--muted)}
+.mb label{font-size:12.5px;color:var(--muted);display:grid;gap:4px}
+.mb label.tg{display:flex;gap:8px;align-items:center;color:var(--muted)}
+.mb input[type=checkbox]{width:auto}
+.mb input,.mb textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--raised);width:100%}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 18px}
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:min(460px,calc(100% - 32px))}
+.toast{white-space:pre-line;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:13.5px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:flex-start}
+.toast.bad{background:var(--bad);color:#fff}
+.alerts{display:grid;gap:8px}
+.alerts:empty{display:none}
+.alert{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r);padding:10px 14px;font-size:13.5px;border:1px solid var(--line);background:var(--surface)}
+.alert.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--surface))}
+.alert.info{border-color:color-mix(in srgb,var(--info) 40%,var(--line));background:color-mix(in srgb,var(--info) 7%,var(--surface))}
+.alert b{white-space:nowrap}
+.wtag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent);border-radius:6px;padding:2px 7px;margin:2px 4px 0 0}
+.form{display:grid;gap:10px}
+.fld{font-size:12.5px;color:var(--muted)}
+textarea,#limTable input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--raised);width:100%;font:inherit}
+#limTable input{width:84px;padding:5px 8px;text-align:right}
+#limTable td{vertical-align:middle}
+.chks{display:flex;gap:16px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.restarts{display:grid;gap:10px}
+.rs{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.rs:last-child{border:0}
+.dbar{display:grid;grid-template-columns:120px 1fr 80px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+.dbar .b{height:10px;background:var(--soft);border-radius:99px;overflow:hidden}
+.dbar .b div{height:100%;border-radius:99px}
+.lim{font-size:12.5px;color:var(--muted)}
+.form .fld{display:grid;gap:4px}
+.form .fld input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--raised);font:inherit;color:var(--ink);font-size:14px}
+details>summary::-webkit-details-marker{display:none}
+details[open]>summary{opacity:.7}
+[hidden]{display:none!important}
+.conn{border:1px solid var(--warn,#e0a400);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:grid;gap:8px}
+.job{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--raised)}
+.job .steps{display:grid;gap:4px;margin-top:6px}
+.job .st{display:grid;grid-template-columns:150px auto 1fr;gap:10px;align-items:center;font-size:13px}
+.job .st .m{color:var(--muted);font-size:12.5px;white-space:normal}
+code{font-family:var(--mono);font-size:12.5px;background:var(--soft);padding:1px 5px;border-radius:4px}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:13.5px}
+.viewonly{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn);border-color:transparent}
+nav a{display:inline-flex;align-items:center;gap:6px}
+nav svg{width:16px;height:16px;fill:currentColor;flex:none}
+.sm-only{display:none}
+.plist{display:none}
+.pcard{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pcard:last-child{border:0}
+.pcard .pn{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .pm{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted)}
+.pcard .pm b{color:var(--ink);font-weight:600}
+@media (max-width:700px){
+  body{font-size:15px}
+  .wrap{padding:0 12px}
+  .bar{padding:10px 0;gap:8px}
+  .meta{display:none}
+  .right{gap:6px}
+  #me{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+  .live #updated{display:none}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  nav a{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;border-bottom:0;border-radius:10px;position:relative;justify-content:center}
+  nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+  nav svg{width:22px;height:22px}
+  nav .count{position:absolute;top:2px;right:calc(50% - 22px);margin:0;font-size:10px;min-width:16px;text-align:center}
+  .lg-only{display:none}.sm-only{display:inline}
+  main{padding:12px 0 calc(90px + env(safe-area-inset-bottom))}
+  section.view{gap:12px}
+  .card{padding:14px;border-radius:12px}
+  .tiles{grid-template-columns:repeat(2,1fr);gap:8px}
+  .tile .v{font-size:17px}
+  .online{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+  .who{flex:none;scroll-snap-align:start}
+  .grid3,.grid2{grid-template-columns:1fr}
+  .people{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .tl-row,.tl-axis{grid-template-columns:78px 1fr;gap:8px}
+  .tl-name{font-size:12px}
+  .tl-track{height:38px}
+  .tl-bar{height:10px}.tl-bar.lab{top:3px}.tl-bar.desktop{top:14px}.tl-bar.ssh{top:25px}
+  .ev{grid-template-columns:52px 22px 1fr}.ev .who2{display:none}
+  .toolbar input[type=search]{flex:1 1 100%}
+  .toolbar select{flex:1}
+  #pTable,.dproc table{display:none}
+  .plist{display:block}
+  .btn{min-height:36px}.btn.sm{min-height:32px;padding:4px 12px}
+  .danger-zone .acts .btn{flex:1 1 100%;justify-content:center}
+  .rs{grid-template-columns:1fr auto}.rs .btn{grid-column:1/-1}
+  .job .st{grid-template-columns:1fr auto}.job .st .m{grid-column:1/-1}
+  .dbar{grid-template-columns:90px 1fr 64px}
+  #limTable tr:first-child{display:none}
+  #limTable tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+  #limTable tr:last-child{border:0}
+  #limTable td{border:0;padding:0;white-space:normal;text-align:left}
+  #limTable td:nth-child(1),#limTable td:nth-child(2){grid-column:1/-1}
+  #limTable td:nth-child(2){color:var(--muted);font-size:12.5px}
+  #limTable td:nth-child(6){grid-column:1/3;align-self:center}
+  #limTable td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+  #limTable input{width:100%}
+  #limTable tr:hover td{background:none}
+  .card-h .right .seg button{padding:6px 0}
+  .dh{padding:12px;padding-top:calc(12px + env(safe-area-inset-top))}
+  .db{padding:12px 12px calc(40px + env(safe-area-inset-bottom))}
+  .toasts{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .chart svg text{font-size:10px}
+  .bar{flex-wrap:nowrap}.brand h1{font-size:16px}.em{display:none}
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
+  .tl-axis .ticks span:nth-child(even){display:none}
+  .tl-axis .ticks span:first-child{transform:none}
+  .tl-axis .ticks span:last-child{transform:translateX(-100%)}
+  .toolbar .muted{flex:1 1 100%;margin-left:0!important;order:9}
+  .card-h .right{margin-left:0;width:100%}
+  .card-h .right .seg{width:100%;display:grid;grid-auto-flow:column}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand"><div class="logo">S</div><h1>Spark Control</h1></div>
+      <span class="meta" id="hostmeta">connecting…</span>
+      <div class="right">
+        <span class="live"><span class="dot" id="dot"></span><span id="updated">waiting</span></span>
+        <button class="btn sm" id="pause" type="button" aria-pressed="false" aria-label="Pause live updates">Pause</button>
+        <span class="chip" id="me">…</span>
+      </div>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"/></svg><span>Overview</span></a>
+      <a href="#people" data-v="people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.7 0-6 1.3-6 4v3h6v-3c0-1.1.4-2.2 1.3-3.1A8 8 0 0 0 8 13zm8 0c-3 0-7 1.5-7 4.5V20h14v-2.5c0-3-4-4.5-7-4.5z"/></svg><span>People</span><span class="count" id="onlineCount">0</span></a>
+      <a href="#processes" data-v="processes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg><span>Processes</span></a>
+      <a href="#activity" data-v="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.4 3.6 2.1-1 1.7L11 13V6h2z"/></svg><span class="lg-only">Logins and activity</span><span class="sm-only">Logins</span></a>
+      <a href="#admin-log" data-v="admin-log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5zm-1 14-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10z"/></svg><span>Admin</span></a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- OVERVIEW -->
+  <section class="view" id="v-overview">
+    <div class="banner unknown" id="banner"><span class="dot" id="bdot"></span><div><div id="btitle">Loading status from Spark…</div><div class="sub" id="bsub"></div></div></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="alerts" id="alerts"></div>
+    <div class="card">
+      <div class="card-h"><h2>Online now</h2><span class="muted" style="font-size:12.5px">Click a person for details and controls</span></div>
+      <div class="online" id="onlineNow"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Usage by person</h2>
+        <div class="right"><div class="seg" id="rangeSeg" role="group" aria-label="Time range"><button data-r="1h" aria-pressed="true">1h</button><button data-r="6h" aria-pressed="false">6h</button><button data-r="24h" aria-pressed="false">24h</button><button data-r="7d" aria-pressed="false">7d</button><button data-r="30d" aria-pressed="false">30d</button><button data-r="90d" aria-pressed="false">90d</button></div></div>
+      </div>
+      <div class="grid3">
+        <div><div class="muted" style="font-size:12.5px;margin-bottom:4px">CPU cores in use <span class="faint">(of <span id="ncpu">20</span>)</span></div><div class="chart" id="chCpu"></div></div>
+        <div><div class="muted" style="font-size:12.5px;margin-bottom:4px">Memory (GB)</div><div class="chart" id="chMem"></div></div>
+        <div><div class="muted" style="font-size:12.5px;margin-bottom:4px">GPU busy (%)</div><div class="chart" id="chGpu"></div></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-h"><h2>Usage in this period</h2><span class="muted" id="sumRange" style="font-size:12.5px"></span><div class="right"><a class="btn sm" id="csv" href="api/history.csv?range=1h">Download CSV</a></div></div><div class="tw" id="summary"></div></div>
+      <div class="card"><div class="card-h"><h2>Disk by person</h2><span class="muted" id="diskNote" style="font-size:12.5px"></span></div><div id="diskList"><div class="empty">Measuring home folders…</div></div></div>
+    </div>
+    <div class="grid3">
+      <div class="card"><div class="card-h"><h2>Services</h2></div><div class="checks" id="ckServices"></div></div>
+      <div class="card"><div class="card-h"><h2>Websites and tunnel</h2></div><div class="checks" id="ckWeb"></div></div>
+      <div class="card"><div class="card-h"><h2>Desktop stack</h2></div><div class="checks" id="ckDesk"></div></div>
+      <div class="card"><div class="card-h"><h2>GPU</h2></div><div class="checks" id="ckGpu"></div></div>
+      <div class="card"><div class="card-h"><h2>Memory and disk</h2></div><div class="checks" id="ckRes"></div></div>
+      <div class="card"><div class="card-h"><h2>Ports</h2></div><div class="checks" id="ckPorts"></div></div>
+    </div>
+  </section>
+
+  <!-- PEOPLE -->
+  <section class="view" id="v-people">
+    <div class="people" id="peopleGrid"></div>
+  </section>
+
+  <!-- PROCESSES -->
+  <section class="view" id="v-processes">
+    <div class="card">
+      <div class="toolbar">
+        <input type="search" id="pSearch" placeholder="Search process, PID or user" aria-label="Search processes">
+        <select id="pUser" aria-label="Filter by person"><option value="">Everyone</option></select>
+        <label class="tg"><input type="checkbox" id="pIdle" checked> Hide idle</label>
+        <span class="muted" id="pCount" style="font-size:12.5px;margin-left:auto"></span>
+      </div>
+      <div class="plist" id="pList"></div>
+      <div class="tw"><table id="pTable"><thead><tr>
+        <th class="sort" data-k="user">Person</th><th class="sort" data-k="name">Process</th><th class="sort r" data-k="pid">PID</th>
+        <th class="sort r" data-k="cpu" data-dir="desc">CPU</th><th class="sort r" data-k="rss">Memory</th><th class="sort r" data-k="gpu_sm">GPU</th>
+        <th class="sort r" data-k="gpu_mem">GPU mem</th><th class="sort r" data-k="elapsed">Running for</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>System processes</h2><span class="muted" style="font-size:12.5px">Read-only. Services and other accounts.</span></div>
+      <div class="tw" id="sysTop"></div>
+    </div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section class="view" id="v-activity">
+    <div class="card">
+      <div class="card-h"><h2>Sessions timeline</h2>
+        <div class="right"><div class="seg" id="tlSeg" role="group" aria-label="Timeline range"><button data-r="24" aria-pressed="true">24 hours</button><button data-r="168" aria-pressed="false">7 days</button></div></div>
+      </div>
+      <div class="chan-key" style="margin-bottom:10px"><span><b style="background:#2c7fb8"></b>JupyterLab server</span><span><b style="background:#7b5cc4"></b>Remote desktop</span><span><b style="background:#3d8a5a"></b>SSH</span><span><b style="background:#999;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 4px,transparent 4px 8px)"></b>Still running</span></div>
+      <div class="tl" id="timeline"></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <select id="eUser" aria-label="Filter events by person"><option value="">Everyone</option></select>
+        <select id="eChan" aria-label="Filter events by type"><option value="">All types</option><option value="lab">JupyterLab</option><option value="desktop">Remote desktop</option><option value="ssh">SSH</option><option value="admin">Admin actions</option><option value="system">System</option></select>
+        <span class="muted" style="font-size:12.5px;margin-left:auto">Last 7 days, from Spark's logs</span>
+      </div>
+      <div id="events"></div>
+    </div>
+  </section>
+
+  <!-- ADMIN LOG -->
+  <section class="view" id="v-admin-log">
+    <div class="card">
+      <div class="card-h"><h2>Researchers</h2></div>
+      <div id="connBox" class="conn" hidden>
+        <div id="integ" class="chans"></div>
+        <div class="acts" id="cfRow"><input type="password" id="cfTok" autocomplete="off" placeholder="Paste the Cloudflare API token" style="flex:1 1 260px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--raised)"><button class="btn primary" id="cfSave" type="button">Save token</button><button class="btn" id="pCheck" type="button">Check again</button></div>
+      </div>
+      <div class="tw"><table id="pplTable"></table></div>
+      <div id="jobs"></div>
+      <details id="addBox" style="margin-top:12px">
+        <summary class="btn primary" style="list-style:none;width:max-content">Add a researcher</summary>
+        <div class="form" style="margin-top:12px">
+          <div class="grid2" style="gap:10px">
+            <label class="fld">Full name<input id="rName" autocomplete="off" placeholder="For example: Alex Example"></label>
+            <label class="fld">Linux username<input id="rUser" autocomplete="off" placeholder="for example: alex" spellcheck="false"></label>
+            <label class="fld">Research email<input id="rEmail" type="email" autocomplete="off" placeholder="alex@example.invalid"></label>
+            <label class="fld">First password (at least 10 characters)<input id="rPw" type="password" autocomplete="new-password"></label>
+            <label class="fld">Type the password again<input id="rPw2" type="password" autocomplete="new-password"></label>
+          </div>
+          <div class="chks"><label class="tg"><input type="checkbox" id="rLab" checked> JupyterLab</label><label class="tg"><input type="checkbox" id="rDesk" checked> Remote desktop</label></div>
+          <div class="grid3" style="gap:10px">
+            <label class="fld">Memory limit (GB, optional)<input id="rMem" type="number" min="1" step="1" inputmode="decimal" placeholder="none"></label>
+            <label class="fld">CPU cores (optional)<input id="rCpu" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="none"></label>
+            <label class="fld">GPU share (GB, optional)<input id="rGpu" type="number" min="0.5" step="1" inputmode="decimal" placeholder="none"></label>
+          </div>
+          <div class="acts"><button class="btn primary" id="rAdd" type="button">Create account</button></div>
+          <p class="note">Spark creates the Linux account, gives JupyterLab and remote desktop access, and approves the email in Cloudflare. The same first password works for JupyterLab and the desktop sign-in. Send it to the person privately; they can change it with <code>passwd</code>.</p>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Notice to everyone</h2></div>
+      <div id="noticeNow"></div>
+      <div class="form">
+        <label class="fld" for="nText">Message</label>
+        <textarea id="nText" rows="3" maxlength="500" placeholder="For example: Spark restarts today at 5 pm. Please save your work."></textarea>
+        <div class="chks"><label class="tg"><input type="checkbox" id="nHub" checked> JupyterHub pages</label><label class="tg"><input type="checkbox" id="nDesk" checked> Remote desktop pop-up</label><label class="tg"><input type="checkbox" id="nSsh" checked> SSH terminals</label></div>
+        <div class="acts"><button class="btn primary" id="nPost" type="button">Send notice</button><button class="btn" id="nClear" type="button">Remove notice</button></div>
+        <p class="note">The JupyterHub banner stays until you remove it. Pop-ups and SSH messages reach people who are signed in now.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Fair-share limits</h2><span class="muted" style="font-size:12.5px">Leave a box empty for no limit.</span></div>
+      <div class="tw"><table id="limTable"></table></div>
+      <p class="note">Memory: a program that goes over the limit is stopped by the system. CPU: programs slow down. GPU share: this page warns you. Limits cover JupyterLab, remote desktop and SSH together.</p>
+    </div>
+    <div class="card" hidden>
+      <div class="card-h"><h2>Teams alerts</h2><span id="alState"></span></div>
+      <div class="form">
+        <label class="fld" for="aUrl">Teams Workflow link</label>
+        <div class="acts"><input type="password" id="aUrl" autocomplete="off" placeholder="Paste the link to connect or change it" style="flex:1 1 260px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--raised)"><button class="btn primary" id="aSaveUrl" type="button">Save link</button><button class="btn" id="aRemove" type="button">Remove</button></div>
+        <div class="chks" style="flex-direction:column;gap:8px">
+          <label class="tg"><input type="checkbox" id="aDown"> A service is down for 2 minutes (and when it is fixed)</label>
+          <label class="tg"><input type="checkbox" id="aShare"> Someone is over their share for <input type="number" id="aMin" min="5" max="720" step="5" style="width:64px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--raised)"> minutes</label>
+          <label class="tg"><input type="checkbox" id="aSpace"> Disk over 90% or memory over 95% for 10 minutes</label>
+          <label class="tg"><input type="checkbox" id="aActs"> Admin actions on this page (stops, limits, notices, restarts)</label>
+        </div>
+        <div class="acts"><button class="btn primary" id="aSave" type="button">Save settings</button><button class="btn" id="aTest" type="button">Send test message</button></div>
+        <div id="aLog"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Restart services</h2></div>
+      <div class="restarts">
+        <div class="rs"><div><b>JupyterHub</b><div class="note">Sign-in and server start. Open notebooks keep running.</div></div><span id="rsHub"></span><button class="btn danger" data-restart="hub" type="button">Restart</button></div>
+        <div class="rs"><div><b>Remote desktop</b><div class="note">Desktop gateway. Open desktops disconnect; people can reconnect to the same session.</div></div><span id="rsDesk"></span><button class="btn danger" data-restart="desktop" type="button">Restart</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Admin log</h2><span class="muted" style="font-size:12.5px">Who did what, and why.</span></div>
+      <div class="tw" id="actions"></div>
+      <div class="acts" id="actMore" hidden><button class="btn sm" id="actMoreBtn" type="button">Show all</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="dName">
+  <div class="dh"><div class="av lg" id="dAv"></div><div><h2 id="dName"></h2><div class="mono muted" id="dUser"></div></div><button class="btn x" id="dClose" type="button">Close</button></div>
+  <div class="db" id="dBody"></div>
+</aside>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div class="mh"><h3 id="mTitle"></h3></div>
+    <div class="mb" id="mBody"></div>
+    <div class="mf"><button class="btn" value="cancel" type="button" id="mCancel">Cancel</button><button class="btn danger solid" id="mOk" type="submit">Stop</button></div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const COLORS={lab_lead:"var(--c-lab_lead)",director:"var(--c-director)",researcher_a:"var(--c-researcher_a)",researcher_b:"var(--c-researcher_b)",hostadmin:"var(--c-hostadmin)",other:"var(--c-other)"};
+const NAMES={lab_lead:"Lab Lead",director:"Lab Director",researcher_a:"Researcher A",researcher_b:"Researcher B",hostadmin:"Admin (hostadmin)",other:"System"};
+let ORDER=["lab_lead","director","researcher_a","researcher_b","hostadmin"];
+const PALETTE=["#2a9d8f","#e9c46a","#8e7dbe","#3a86ff","#ef476f","#06a77d","#f4a261","#577590"];
+const CH={lab:{name:"JupyterLab",color:"#2c7fb8",ic:"J"},desktop:{name:"Remote desktop",color:"#7b5cc4",ic:"D"},ssh:{name:"SSH",color:"#3d8a5a",ic:"S"},system:{name:"System",color:"#7d8799",ic:"⚙"},admin:{name:"Admin",color:"#c23b2b",ic:"!"}};
+const ST={ok:"OK",warn:"Check",bad:"Problem",unknown:"Unknown"};
+const col=u=>COLORS[u]||(u==="other"?COLORS.other:PALETTE[[...u].reduce((a,c)=>a+c.charCodeAt(0),0)%PALETTE.length]), nm=u=>NAMES[u]||u;
+const gb=b=>b==null?"–":(b/2**30).toFixed(b>=10*2**30?0:1)+" GB";
+const cores=c=>c==null?"–":(c/100).toFixed(c>=1000?0:1);
+const pct=v=>v==null?"–":Math.round(v)+"%";
+const mib=v=>v==null?"–":v>=1024?(v/1024).toFixed(1)+" GB":Math.round(v)+" MB";
+const dur=s=>{if(s==null)return"–";s=Math.max(0,Math.floor(s));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m`:`${s}s`};
+const ago=t=>{const s=Date.now()/1000-t;return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"};
+const hhmm=t=>new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+const dayName=t=>new Date(t*1000).toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"});
+const pill=(s,t)=>`<span class="pill ${s}">${esc(t||ST[s]||s)}</span>`;
+const av=(u,cls="")=>`<div class="av ${cls}" style="background:${col(u)}">${esc((nm(u)[0]||"?").replace("(","").toUpperCase())}</div>`;
+
+let S=null, H=null, E=null, range="1h", tlRange=24, paused=false, openUser=null;
+let sortK="cpu", sortDir="desc";
+
+/* ---------------- data ---------------- */
+async function getJSON(u){const r=await fetch(u,{cache:"no-store",credentials:"same-origin"});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function loadStatus(){
+  try{const d=await getJSON("api/status"); if(d.pending)return; S=d; ORDER=S.users.map(u=>u.user); S.users.forEach(u=>NAMES[u.user]=u.name); $("#dot").className="dot ok"; $("#updated").textContent="Updated "+hhmm(d.time); render();}
+  catch(e){$("#dot").className="dot bad";$("#updated").textContent=S?"Connection lost · "+ago(S.time):"Cannot reach Spark";
+    if(!S){$("#btitle").textContent="Cannot reach Spark. The tunnel or Spark may be down.";$("#banner").className="banner bad";}}
+}
+async function loadHistory(){try{H=await getJSON("api/history?range="+range);renderCharts();if(openUser)renderDrawer();}catch(e){}}
+async function loadEvents(){try{E=await getJSON("api/events");renderActivity();renderActions();renderPeople();if(openUser)renderDrawer();}catch(e){}}
+
+/* ---------------- charts ---------------- */
+function chart(el,{t,series,stacked=false,max=null,fmt=v=>v,height=150,unit=""}){
+  const W=el.clientWidth||320, Hh=height, L=34, R=6, T=8, B=20, w=W-L-R, h=Hh-T-B;
+  if(!t||t.length<2){el.innerHTML=`<div class="empty" style="height:${Hh}px;display:grid;place-items:center">Collecting data…</div>`;return}
+  const n=t.length, t0=t[0], t1=t[n-1];
+  const span=t1-t0, tf=span>2*86400?(x=>new Date(x*1000).toLocaleDateString([], {month:"short",day:"numeric"})):span>20*3600?(x=>new Date(x*1000).toLocaleString([], {weekday:"short",hour:"2-digit"})):hhmm;
+  const tfull=span>20*3600?(x=>new Date(x*1000).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})):hhmm;
+  const acc=new Array(n).fill(0), layers=[];
+  series.forEach(s=>{const lo=acc.slice();const hi=s.values.map((v,i)=>stacked?(acc[i]+=(v||0)):(v??null));layers.push({...s,lo,hi});});
+  let top=max??Math.max(1,...layers.flatMap(l=>l.hi.filter(v=>v!=null)));
+  if(max==null){const mag=10**Math.floor(Math.log10(top));top=Math.ceil(top/mag*1.1)*mag;}
+  const x=i=>L+(t[i]-t0)/(t1-t0||1)*w, y=v=>T+h-(Math.min(v,top)/top)*h;
+  let g="";
+  for(let k=0;k<=3;k++){const v=top*k/3, yy=y(v);g+=`<line class="gridl" x1="${L}" x2="${L+w}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L-5}" y="${yy+3}" text-anchor="end">${fmt(v)}</text>`;}
+  const nt=Math.min(5,Math.max(2,Math.floor(w/80)));
+  for(let k=0;k<nt;k++){const tt=t0+(t1-t0)*k/(nt-1);g+=`<text class="ax" x="${L+w*k/(nt-1)}" y="${Hh-4}" text-anchor="${k==0?"start":k==nt-1?"end":"middle"}">${tf(tt)}</text>`;}
+  let paths="";
+  layers.forEach(l=>{
+    const pts=l.hi.map((v,i)=>v==null?null:[x(i),y(v)]);
+    const line=pts.filter(Boolean).map(p=>p.map(c=>c.toFixed(1)).join(",")).join(" ");
+    if(!line)return;
+    if(stacked){const back=l.lo.map((v,i)=>[x(i),y(v)]).reverse().map(p=>p.map(c=>c.toFixed(1)).join(",")).join(" ");
+      paths+=`<polygon points="${line} ${back}" fill="${l.color}" opacity=".55"/><polyline points="${line}" fill="none" stroke="${l.color}" stroke-width="1.3" vector-effect="non-scaling-stroke"/>`;}
+    else{const f=pts.filter(Boolean);paths+=`<polygon points="${f[0][0]},${T+h} ${line} ${f[f.length-1][0]},${T+h}" fill="${l.color}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${l.color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+      const e=f[f.length-1];paths+=`<circle cx="${e[0]}" cy="${e[1]}" r="3" fill="${l.color}"/>`;}
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" height="${Hh}" role="img">${g}${paths}<line class="cx" x1="0" x2="0" y1="${T}" y2="${T+h}" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><rect x="${L}" y="${T}" width="${w}" height="${h}" fill="transparent"/></svg><div class="tip"></div>`;
+  const svg=el.querySelector("svg"), tip=el.querySelector(".tip"), cx=el.querySelector(".cx");
+  svg.style.touchAction="pan-y";const showTip=ev=>{const r=svg.getBoundingClientRect();const px=(ev.clientX-r.left)*W/r.width;
+    let i=Math.round((px-L)/w*(n-1));i=Math.max(0,Math.min(n-1,i));
+    cx.setAttribute("x1",x(i));cx.setAttribute("x2",x(i));cx.style.display="";
+    const rows=series.map(s=>({s,v:s.values[i]})).filter(o=>o.v!=null&&(o.v>0||series.length<3)).sort((a,b)=>b.v-a.v);
+    tip.innerHTML=`<div class="t">${tfull(t[i])}</div>`+(rows.length?rows.map(o=>`<div class="row"><span><i style="background:${o.s.color}"></i>${esc(o.s.name)}</span><b>${fmt(o.v)}${unit}</b></div>`).join(""):'<div class="muted">No use</div>');
+    tip.style.display="block";const tx=(ev.clientX-r.left);tip.style.left=Math.max(0,Math.min(tx+12,r.width-tip.offsetWidth-4))+"px";tip.style.top="6px";};
+  svg.addEventListener("pointermove",showTip);svg.addEventListener("pointerdown",showTip);
+  svg.addEventListener("pointerleave",()=>{tip.style.display="none";cx.style.display="none"});
+}
+function userSeries(idx,scale=1){
+  if(!H)return null;const keys=[...ORDER,"other"];
+  const base=H.users.lab_lead||H.sys;const t=(H.users.other||[]).map(r=>r[0]);
+  return {t,series:keys.map(u=>({name:nm(u),color:col(u),values:(H.users[u]||[]).map(r=>r[idx]==null?null:r[idx]*scale)})).filter(s=>s.values.some(v=>v>0.001))};
+}
+function renderCharts(){
+  if(!H)return;
+  const c=userSeries(1,1/100); if(c)chart($("#chCpu"),{...c,stacked:true,fmt:v=>v.toFixed(v<10?1:0)});
+  const m=userSeries(2); if(m)chart($("#chMem"),{...m,stacked:true,fmt:v=>v.toFixed(v<10?1:0)});
+  const t=H.sys.map(r=>r[0]);chart($("#chGpu"),{t,series:[{name:"GPU busy",color:"var(--accent)",values:H.sys.map(r=>r[3])}],max:100,fmt:v=>Math.round(v),unit:"%"});
+  $("#legend").innerHTML=[...ORDER,"other"].map(u=>`<span><i style="background:${col(u)}"></i>${esc(nm(u))}</span>`).join("");
+  $("#csv").href="api/history.csv?range="+range;
+  renderSummary();
+}
+const RANGE_LABEL={"1h":"last hour","6h":"last 6 hours","24h":"last 24 hours","7d":"last 7 days","30d":"last 30 days","90d":"last 90 days"};
+function renderSummary(){
+  if(!H)return;
+  $("#sumRange").textContent=RANGE_LABEL[range]||"";
+  const rows=[...ORDER,"other"].map(u=>{const r=(H.users[u]||[]);let ch=0,gh=0,ms=0,mn=0,pk=0;
+    for(let i=1;i<r.length;i++){const dt=Math.min(r[i][0]-r[i-1][0],H.long?900:600);ch+=(r[i][1]||0)/100*dt;if((r[i][3]||0)>0)gh+=dt;}
+    r.forEach(x=>{if(x[2]!=null){ms+=x[2];mn++;pk=Math.max(pk,x[5]??x[2]);}});
+    return {u,ch:ch/3600,gh:gh/3600,avg:mn?ms/mn:0,pk};}).filter(o=>o.ch>0.01||o.pk>0.05||o.gh>0);
+  const f=v=>v>=100?Math.round(v):v>=10?v.toFixed(1):v.toFixed(2);
+  $("#summary").innerHTML=rows.length?`<table><tr><th>Person</th><th class="r">CPU core-hours</th><th class="r">Avg memory</th><th class="r">Peak memory</th><th class="r">GPU time</th></tr>`+
+    rows.map(o=>`<tr><td><span class="ucell"><i style="background:${col(o.u)}"></i>${esc(nm(o.u))}</span></td><td class="r">${f(o.ch)}</td><td class="r">${o.avg.toFixed(1)} GB</td><td class="r">${o.pk.toFixed(1)} GB</td><td class="r">${o.gh?dur(o.gh*3600):"–"}</td></tr>`).join("")+`</table>`
+    :'<div class="empty">No use in this period.</div>';
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  const s=S.summary,h=S.host;
+  $("#hostmeta").textContent=`${h.hostname} · up ${dur(h.uptime_s)} · load ${h.load[0]}`;
+  $("#ncpu").textContent=h.cpus;
+  const me=S.me||{};
+  $("#me").className="chip"+(me.admin?"":" viewonly");
+  $("#me").innerHTML=`<b>${me.admin?"Admin":"View only"}</b>${me.email?`<span class="em"> · ${esc(me.email)}</span>`:""}`;$("#me").title=me.email||"";
+  document.body.classList.toggle("can-act",!!me.admin);
+  if(S.fatal){$("#banner").className="banner bad";$("#btitle").textContent="The checker hit an error";$("#bsub").textContent=S.fatal;return}
+  const msg={ok:["Everything looks healthy",""],warn:["Spark is up, but something needs a look","See the amber items below."],bad:["Something is down","See the red items below."],unknown:["Some checks could not run",""]}[s.overall];
+  $("#banner").className="banner "+s.overall;$("#bdot").className="dot "+(s.overall==="ok"?"ok":s.overall==="bad"?"bad":"");$("#btitle").textContent=msg[0];
+  const on=S.users.filter(u=>u.online);
+  $("#bsub").textContent=(msg[1]?msg[1]+" ":"")+`${on.length} ${on.length==1?"person":"people"} on Spark now.`;
+  $("#onlineCount").textContent=on.length;
+  const tiles=[["Tunnel",s.tunnel,S.tunnel.ready_connections!=null?S.tunnel.ready_connections+" links":ST[s.tunnel],"Cloudflare"],
+    ["JupyterLab",s.jupyter,ST[s.jupyter],S.users.filter(u=>u.lab).length+" servers running"],
+    ["Remote desktop",s.desktop,ST[s.desktop],S.users.filter(u=>u.desktop).length+" sessions"],
+    ["GPU",s.gpu,pct(S.gpu.util)+" busy",S.gpu.temp!=null?S.gpu.temp+" °C":""],
+    ["Memory",s.memory,pct(S.memory.pct),gb(S.memory.used)+" of "+gb(S.memory.total)],
+    ["Disk",s.disk,S.disks.length?Math.max(...S.disks.map(x=>x.pct))+"%":"–",S.disks[0]?gb(S.disks[0].free)+" free":""]];
+  $("#tiles").innerHTML=tiles.map(([l,st,v,sub])=>`<div class="tile ${st}"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("");
+  $("#onlineNow").innerHTML=ORDER.map(u=>S.users.find(x=>x.user===u)).filter(Boolean).map(u=>`<div class="who ${u.online?"":"offline"}" data-user="${u.user}" tabindex="0" role="button" aria-label="Open ${esc(u.name)}">${av(u.user)}<div><div class="n">${esc(u.name)}</div><div class="s">${u.online?[u.lab&&"JupyterLab",u.desktop&&"Desktop",u.ssh&&"SSH"].filter(Boolean).join(" · ")+" · "+cores(u.cpu)+" cores":"Offline"}</div></div></div>`).join("");
+  renderChecks();renderPeople();renderProcs();renderAlerts();renderDisk();renderAdmin();
+  if(openUser)renderDrawer(true);
+}
+function renderAlerts(){
+  const a=[];
+  if(S.notice)a.push(`<div class="alert info"><b>Notice is on</b><span>${esc(S.notice.text)} <span class="faint">· ${esc((S.notice.channels||[]).map(c=>({hub:"JupyterHub",desktop:"desktop",ssh:"SSH"})[c]).join(", "))} · ${ago(S.notice.t)}</span></span></div>`);
+  S.users.forEach(u=>(u.warnings||[]).forEach(w=>a.push(`<div class="alert warn"><b>${esc(u.name)}</b><span>${esc(w)}</span></div>`)));
+  $("#alerts").innerHTML=a.join("");
+}
+function renderDisk(){
+  const us=ORDER.map(n=>S.users.find(x=>x.user===n)).filter(u=>u&&u.disk);
+  if(!us.length)return;
+  const mx=Math.max(...us.map(u=>u.disk.bytes),1), last=Math.max(...us.map(u=>u.disk.t));
+  $("#diskNote").textContent="Home folders · measured "+ago(last);
+  $("#diskList").innerHTML=us.sort((a,b)=>b.disk.bytes-a.disk.bytes).map(u=>`<div class="dbar"><span class="ucell"><i style="background:${col(u.user)}"></i>${esc(u.name)}</span><div class="b"><div style="width:${Math.max(1,u.disk.bytes/mx*100)}%;background:${col(u.user)}"></div></div><span class="r num" style="text-align:right">${gb(u.disk.bytes)}</span></div>`).join("")+
+    (S.disks[0]?`<p class="note" style="margin:8px 0 0">Spark disk: ${gb(S.disks[0].used)} used of ${gb(S.disks[0].total)}.</p>`:"");
+}
+const limTxt=l=>!l||(!l.mem_gb&&!l.cpu&&!l.gpu_gb)?"No limits":[l.mem_gb?l.mem_gb+" GB memory":"",l.cpu?l.cpu+" cores":"",l.gpu_gb?l.gpu_gb+" GB GPU share":""].filter(Boolean).join(" · ");
+let limBuilt="", alBuilt=false;
+function renderAlertsCard(act){
+  const A=S.alerts||{};
+  $("#alState").innerHTML=A.configured?pill("ok","Connected"):pill("off","Not connected");
+  if(!alBuilt){alBuilt=true;$("#aDown").checked=!!A.down;$("#aShare").checked=!!A.share;$("#aSpace").checked=!!A.space;$("#aActs").checked=!!A.actions;$("#aMin").value=A.share_min||30;}
+  ["#aSaveUrl","#aSave","#aDown","#aShare","#aSpace","#aActs","#aMin","#aUrl"].forEach(s=>$(s).disabled=!act);
+  $("#aRemove").disabled=!act||!A.configured;$("#aTest").disabled=!act||!A.configured;
+  const act2=(A.active||[]).map(x=>`<div class="check"><div class="k">${esc(x.title)}</div>${pill(x.sent?"warn":"unknown",x.sent?"Sent":"Waiting")}<span class="d">since ${ago(x.since)}</span></div>`).join("");
+  const log=(A.log||[]).map(x=>`<div class="check"><div class="k">${esc(x.title)}</div>${pill(x.ok?"ok":"bad",x.ok?"Sent":"Failed")}<span class="d">${ago(x.t)}${x.ok?"":" · "+esc(x.result)}</span></div>`).join("");
+  $("#aLog").innerHTML=(act2?`<div class="fld" style="margin-top:6px">Happening now</div><div class="checks">${act2}</div>`:"")+(log?`<div class="fld" style="margin-top:6px">Recent messages to Teams</div><div class="checks">${log}</div>`:"");
+}
+let pplSig="";const hiddenJobs=new Set();let jobWasRunning={};
+function renderAccounts(act){
+  const A=S.accounts;if(!A)return;
+  const I=A.integrations||{},cf=I.cloudflare||{},g=I.guacamole||{};
+  const cfBad=!cf.ok&&(cf.configured||cf.error||!cf.t), gBad=!!g.error;
+  $("#connBox").hidden=!(cfBad||gBad);
+  $("#cfRow").querySelector("#cfTok").hidden=$("#cfSave").hidden=!cfBad;
+  $("#integ").innerHTML=(cfBad?pill("warn",cf.configured?"Cloudflare token does not work. Paste a new one.":"Cloudflare token missing. Paste it here."):"")+(gBad?pill("warn","Remote desktop admin: "+(g.error||"problem")):"");
+  const sig=JSON.stringify(A.people)+act;
+  if(sig!==pplSig){pplSig=sig;
+    const ppl=A.people.filter(p=>p.status==="active");
+    $("#pplTable").innerHTML=`<tr><th>Person</th><th>Username</th><th>Email</th><th>Access</th><th></th></tr>`+
+      ppl.map(p=>`<tr><td><span class="ucell"><i style="background:${col(p.user)}"></i>${esc(p.name)}</span></td><td class="mono">${esc(p.user)}</td><td>${esc(p.email||"–")}</td>
+      <td>${[p.lab&&"JupyterLab",p.desktop&&"Desktop"].filter(Boolean).join(" · ")||'<span class="faint">Linux account only</span>'}</td>
+      <td class="r">${p.protected?'<span class="faint" style="font-size:12px">admin</span>':`<button class="btn sm danger" data-rmuser="${esc(p.user)}" type="button" ${act?"":"disabled"}>Remove</button>`}</td></tr>`).join("");}
+  const sp={ok:["ok","Done"],skip:["off","Skipped"],fail:["bad","Problem"],running:["warn","Working…"]};
+  $("#jobs").innerHTML=(A.jobs||[]).filter(j=>j.state==="running"||(j.state!=="ok"&&!hiddenJobs.has(j.id))).map(j=>`<div class="job"><b>${j.kind==="add"?"Adding":"Removing"} ${esc(nm(j.user))}</b> · ${j.state==="running"?pill("warn","Working…"):pill("bad","Some steps need your help")} ${j.state==="running"?"":`<button class="btn sm" data-hidejob="${esc(j.id)}" type="button" style="float:right">Hide</button>`}
+    <div class="steps">${j.steps.filter(s=>j.state==="running"||s.state==="fail").map(s=>`<div class="st"><span>${esc(s.label)}</span>${pill(...sp[s.state]||["off",s.state])}<span class="m">${esc(s.msg||"")}</span></div>`).join("")}</div></div>`).join("");
+  (A.jobs||[]).forEach(j=>{if(jobWasRunning[j.id]&&j.state==="ok")toast(`${nm(j.user)||j.user} ${j.kind==="add"?"was added. They can sign in now.":"was removed."}`);jobWasRunning[j.id]=j.state==="running";});
+  ["#rAdd","#pCheck","#cfSave","#cfTok"].forEach(s=>$(s).disabled=!act);
+  $("#cfTok").placeholder=cf.configured?"Cloudflare token saved. Paste a new one to replace it":"Paste the Cloudflare API token";
+}
+function renderAdmin(){
+  const act=S.me&&S.me.admin;
+  renderAccounts(act);
+  renderAlertsCard(act);
+  $("#noticeNow").innerHTML=S.notice?`<div class="alert info" style="margin-bottom:10px"><b>Showing now</b><span>${esc(S.notice.text)} <span class="faint">· by ${esc(S.notice.admin)} · ${ago(S.notice.t)}</span></span></div>`:"";
+  ["#nPost","#nClear"].forEach(s=>$(s).disabled=!act);$("#nClear").disabled=!act||!S.notice;
+  const sig=S.users.map(u=>u.user).join(",")+"|"+act;
+  if(limBuilt!==sig){limBuilt=sig;
+    $("#limTable").innerHTML=`<tr><th>Person</th><th class="r">Using now</th><th>Memory (GB)</th><th>CPU cores</th><th>GPU share (GB)</th><th>In effect</th><th></th></tr>`+
+      ORDER.map(n=>S.users.find(x=>x.user===n)).filter(Boolean).map(u=>{const l=u.limit||{};return `<tr data-lim="${u.user}"><td><span class="ucell"><i style="background:${col(u.user)}"></i>${esc(u.name)}</span></td>
+      <td class="r" id="use-${u.user}"></td>
+      <td data-l="Memory (GB)"><input type="number" min="1" step="1" inputmode="decimal" id="lm-${u.user}" value="${l.mem_gb??""}" placeholder="none" aria-label="Memory limit for ${esc(u.name)}" ${act?"":"disabled"}></td>
+      <td data-l="CPU cores"><input type="number" min="0.5" step="0.5" inputmode="decimal" id="lc-${u.user}" value="${l.cpu??""}" placeholder="none" aria-label="CPU limit for ${esc(u.name)}" ${act?"":"disabled"}></td>
+      <td data-l="GPU share (GB)"><input type="number" min="0.5" step="1" inputmode="decimal" id="lg-${u.user}" value="${l.gpu_gb??""}" placeholder="none" aria-label="GPU share for ${esc(u.name)}" ${act?"":"disabled"}></td>
+      <td class="lim" id="eff-${u.user}"></td>
+      <td><button class="btn sm primary" data-savelim="${u.user}" type="button" ${act?"":"disabled"}>Save</button></td></tr>`}).join("");}
+  S.users.forEach(u=>{const e=$("#use-"+u.user);if(!e)return;
+    e.innerHTML=`${gb(u.slice_mem??u.rss)} · ${cores(u.cpu)} cores${u.gpu_mem?` · ${mib(u.gpu_mem)} GPU`:""}`;
+    const l=u.limit||{};$("#eff-"+u.user).textContent=[l.eff_mem_gb?l.eff_mem_gb+" GB":"",l.eff_cpu?l.eff_cpu+" cores":""].filter(Boolean).join(" · ")||"No limits";});
+  const rs=k=>{const r=(S.restarts||{})[k];return !r?"":r.state==="running"?pill("warn","Restarting…"):r.state==="done"?pill("ok","Restarted "+ago(r.t)):pill("bad","Failed")};
+  $("#rsHub").innerHTML=rs("hub");$("#rsDesk").innerHTML=rs("desktop");
+  $$("[data-restart]").forEach(b=>b.disabled=!act);
+}
+function chk(k,st,d){return `<div class="check"><div class="k">${k}</div>${pill(st)}<span class="d">${d||""}</span></div>`}
+function renderChecks(){
+  $("#ckServices").innerHTML=S.services.map(x=>chk(`<span class="mono">${esc(x.name)}</span>`,x.status,x.active+(x.enabled!=="enabled"?" · "+x.enabled:""))).join("");
+  const t=S.tunnel;
+  $("#ckWeb").innerHTML=S.origins.map(o=>chk(esc(o.public),o.status,o.code?`HTTP ${o.code} · ${o.ms} ms`:"no answer")).join("")+
+    chk("Cloudflare tunnel",t.status,t.ready_connections!=null?t.ready_connections+" connections":"")+chk("Internet",S.internet,"")+
+    (t.invalid_secret?chk("Tunnel token","bad","invalid secret"):"");
+  $("#ckDesk").innerHTML=S.containers.error?`<div class="note">${esc(S.containers.error)}</div>`:S.containers.items.map(c=>chk(`<span class="mono">${esc(c.name)}</span>`,c.status,esc(c.detail))).join("");
+  const G=S.gpu;
+  $("#ckGpu").innerHTML=G.error?`<div class="note">${esc(G.error)}</div>`:chk(esc(G.name),G.status,pct(G.util)+" busy")+chk("Temperature",G.temp>=85?"warn":"ok",G.temp!=null?G.temp+" °C":"–")+chk("Power",G.power!=null?"ok":"unknown",G.power!=null?G.power+" W":"–")+chk("Clock","ok",G.clock!=null?G.clock+" MHz":"–");
+  const m=S.memory;
+  $("#ckRes").innerHTML=chk("Memory",m.status,`${gb(m.used)} / ${gb(m.total)}`)+chk("Swap",m.swap_used>m.swap_total*.5?"warn":"ok",`${gb(m.swap_used)} / ${gb(m.swap_total)}`)+S.disks.map(d=>chk("Disk "+esc(d.mount),d.status,`${gb(d.free)} free (${d.pct}%)`)).join("")+`<div class="note" style="margin-top:6px">GB10 shares one memory pool between CPU and GPU.</div>`;
+  $("#ckPorts").innerHTML=S.listeners.map(l=>chk(esc(l.name),l.status,`<span class="mono">${esc(l.addr)}</span>`)).join("");
+}
+function chanPills(u){return ["lab","desktop","ssh"].map(c=>`<span class="pill ${u[c]?"on":"off"}">${CH[c].name}</span>`).join("")}
+function lastLine(u){const le=u.last_event;return le?`${esc(le.label)} · ${ago(le.t)}`:"No sign-ins in the last 7 days"}
+function spark(u){
+  if(!H||!H.users[u])return"";const rows=H.users[u].slice(-60);if(rows.length<2)return"";
+  const v=rows.map(r=>r[1]/100),mx=Math.max(.5,...v),W=240,Hh=30;
+  const p=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(Hh-2-y/mx*(Hh-4)).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:30px" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="${col(u)}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderPeople(){
+  if(!S)return;
+  $("#peopleGrid").innerHTML=ORDER.map(n=>S.users.find(x=>x.user===n)).filter(Boolean).map(u=>`
+    <div class="card person" data-user="${u.user}" tabindex="0" role="button" aria-label="Open ${esc(u.name)}">
+      <div class="top">${av(u.user,"lg")}<div><div class="nm">${esc(u.name)}</div><div class="un">${esc(u.user)}</div></div><div style="margin-left:auto">${u.online?pill("ok","Online"):pill("off","Offline")}</div></div>
+      <div class="chans">${chanPills(u)}</div>
+      <div class="metrics">
+        <div class="metric"><div class="k">CPU cores</div><div class="v">${cores(u.cpu)}</div></div>
+        <div class="metric"><div class="k">Memory</div><div class="v">${gb(u.rss)}</div></div>
+        <div class="metric"><div class="k">GPU</div><div class="v">${u.gpu_sm?Math.round(u.gpu_sm)+"%":"–"}</div></div>
+        <div class="metric"><div class="k">GPU mem</div><div class="v">${u.gpu_mem?mib(u.gpu_mem):"–"}</div></div>
+      </div>
+      ${spark(u.user)}
+      <div class="last">${lastLine(u)}${u.kernels?` · ${u.kernels} kernel${u.kernels>1?"s":""}`:""}</div>
+      <div class="lim">Limits: ${esc(limTxt(u.limit))}${u.disk?` · Disk ${gb(u.disk.bytes)}`:""}</div>
+      ${(u.warnings||[]).length?`<div>${u.warnings.map(w=>`<span class="wtag">${esc(w)}</span>`).join("")}</div>`:""}
+    </div>`).join("");
+}
+function procRow(p,withUser=true){
+  const act=S.me&&S.me.admin;
+  return `<tr>${withUser?`<td><span class="ucell"><i style="background:${col(p.user)}"></i>${esc(nm(p.user))}</span></td>`:""}
+  <td><span title="${esc(p.comm)}">${esc(p.name)}</span></td><td class="r mono">${p.pid}</td>
+  <td class="r ${p.cpu>=200?"hot":""}">${cores(p.cpu)}</td><td class="r">${gb(p.rss)}</td><td class="r">${p.gpu_sm!=null?Math.round(p.gpu_sm)+"%":"–"}</td>
+  <td class="r">${p.gpu_mem!=null?mib(p.gpu_mem):"–"}</td><td class="r">${dur(p.elapsed)}</td>
+  <td class="r"><button class="btn sm danger" data-kill="${p.pid}" data-start="${p.start}" data-user="${p.user}" data-name="${esc(p.name)}" ${act?"":"disabled title='Only admins can stop work'"}>Stop</button></td></tr>`;
+}
+function procCard(p,withUser=true){
+  const act=S.me&&S.me.admin;
+  return `<div class="pcard"><div class="pn">${withUser?`<span class="ucell"><i style="background:${col(p.user)}"></i></span> `:""}${esc(p.name)}</div>
+  <button class="btn sm danger" data-kill="${p.pid}" data-start="${p.start}" data-user="${p.user}" data-name="${esc(p.name)}" ${act?"":"disabled"}>Stop</button>
+  <div class="pm">${withUser?`<span>${esc(nm(p.user))}</span>`:""}<span>PID <b>${p.pid}</b></span><span>CPU <b>${cores(p.cpu)}</b></span><span>Mem <b>${gb(p.rss)}</b></span>${p.gpu_mem!=null||p.gpu_sm!=null?`<span>GPU <b>${p.gpu_sm!=null?Math.round(p.gpu_sm)+"%":"–"} · ${mib(p.gpu_mem)}</b></span>`:""}<span>${dur(p.elapsed)}</span></div></div>`;
+}
+function renderProcs(){
+  const q=$("#pSearch").value.trim().toLowerCase(), u=$("#pUser").value, idle=$("#pIdle").checked;
+  if($("#pUser").options.length<2)$("#pUser").innerHTML='<option value="">Everyone</option>'+ORDER.map(x=>`<option value="${x}">${esc(nm(x))}</option>`).join("");
+  let rows=S.procs.filter(p=>(!u||p.user===u)&&(!idle||p.cpu>=0.5||p.rss>=200*2**20||p.gpu_mem||p.gpu_sm||/Jupyter|python/.test(p.name))&&(!q||(p.name+" "+p.comm+" "+p.pid+" "+p.user+" "+nm(p.user)).toLowerCase().includes(q)));
+  rows.sort((a,b)=>{const A=a[sortK]??-1,B=b[sortK]??-1;return (typeof A==="string"?A.localeCompare(B):A-B)*(sortDir==="asc"?1:-1)});
+  $("#pCount").textContent=`${rows.length} of ${S.procs.length} processes`;
+  $("#pTable tbody").innerHTML=rows.slice(0,300).map(p=>procRow(p)).join("")||`<tr><td colspan="9" class="empty">No matching processes</td></tr>`;
+  $("#pList").innerHTML=rows.slice(0,150).map(p=>procCard(p)).join("")||`<div class="empty">No matching processes</div>`;
+  $("#sysTop").innerHTML=`<table><tr><th>Account</th><th>Process</th><th class="r">PID</th><th class="r">CPU</th><th class="r">Memory</th><th class="r">GPU mem</th><th class="r">Running for</th></tr>`+
+    S.sys_top.map(p=>`<tr><td class="mono">${esc(p.user)}</td><td>${esc(p.name)}</td><td class="r mono">${p.pid}</td><td class="r">${cores(p.cpu)}</td><td class="r">${gb(p.rss)}</td><td class="r">${p.gpu_mem!=null?mib(p.gpu_mem):"–"}</td><td class="r">${dur(p.elapsed)}</td></tr>`).join("")+`</table>`;
+}
+
+/* ---------------- activity ---------------- */
+function timelineHTML(users,hours){
+  if(!E)return'<div class="empty">Loading history…</div>';
+  const now=E.now, t0=now-hours*3600, span=now-t0;
+  const xp=t=>Math.max(0,Math.min(100,(t-t0)/span*100));
+  const ticks=hours<=24?[0,6,12,18,24].map(k=>t0+k*3600*hours/24):[0,1,2,3,4,5,6,7].map(k=>t0+k*86400);
+  const tl=t=>hours<=24?hhmm(t):new Date(t*1000).toLocaleDateString([], {weekday:"short"});
+  let out=`<div class="tl-axis"><span></span><div class="ticks">${ticks.map(t=>`<span style="left:${xp(t)}%">${tl(t)}</span>`).join("")}</div></div>`;
+  users.forEach(u=>{
+    const iv=E.intervals.filter(i=>i.user===u&&(i.end==null||i.end>t0));
+    const bars=iv.map(i=>{const s=xp(i.start),e=xp(i.end??now);const c=CH[i.channel];
+      const title=`${nm(u)} · ${c.name}\n${new Date(i.start*1000).toLocaleString()} → ${i.end==null?"now (still running)":new Date(i.end*1000).toLocaleString()+(i.end_known?"":" (approx.)")}\n${dur((i.end??now)-i.start)}`;
+      return `<div class="tl-bar ${i.channel} ${i.end==null?"open":""}" style="left:${s}%;width:${Math.max(.3,e-s)}%;background-color:${c.color}" title="${esc(title)}"></div>`}).join("");
+    out+=`<div class="tl-row"><div class="tl-name" data-user="${u}"><i style="width:9px;height:9px;border-radius:50%;background:${col(u)};display:inline-block"></i>${esc(nm(u))}</div><div class="tl-track">${bars}<div class="tl-now" style="left:calc(100% - 2px)"></div></div></div>`;
+  });
+  return out;
+}
+function evIcon(c){const k=CH[c]||CH.system;return `<div class="ic ${c}">${k.ic}</div>`}
+function renderActivity(){
+  if(!E)return;
+  $("#timeline").innerHTML=timelineHTML(ORDER,tlRange);
+  if($("#eUser").options.length<2)$("#eUser").innerHTML='<option value="">Everyone</option>'+ORDER.map(x=>`<option value="${x}">${esc(nm(x))}</option>`).join("");
+  const fu=$("#eUser").value, fc=$("#eChan").value;
+  const acts=(E.actions||[]).map(a=>({t:a.t,user:a.user,channel:"admin",kind:a.action,label:`${a.admin} ${a.verb||"stopped"} ${a.target}`+(a.reason?` · “${a.reason}”`:"")}));
+  let ev=[...E.events,...acts].filter(e=>(!fu||e.user===fu)&&(!fc||e.channel===fc)).sort((a,b)=>b.t-a.t).slice(0,400);
+  let html="",day="";
+  ev.forEach(e=>{const d=dayName(e.t);if(d!==day){html+=`<div class="day">${esc(d)}</div>`;day=d;}
+    html+=`<div class="ev"><span class="tm">${hhmm(e.t)}</span>${evIcon(e.channel)}<div>${e.user?`<b>${esc(nm(e.user))}</b> · `:""}${esc(e.label)}</div><span class="faint who2" style="font-size:12px">${ago(e.t)}</span></div>`;});
+  $("#events").innerHTML=html||'<div class="empty">No events match these filters.</div>';
+}
+let actAll=false;
+function renderActions(){
+  if(!E)return;const a=E.actions||[];
+  const who=e=>{const p=((S.accounts||{}).people||[]).find(p=>p.email&&p.email.toLowerCase()===String(e).toLowerCase());return p?p.name:String(e).split("@")[0];};
+  const det=x=>{if(x.action==="add_person"||x.action==="remove_person"){const bad=String(x.reason||"").split(", ").filter(s=>/: fail$/.test(s)).map(s=>s.replace(/: fail$/,""));return bad.length?"Problem: "+bad.join(", "):"";}return x.reason||"";};
+  const what=x=>x.action==="add_person"?"added "+x.target.replace(/,[^)]*\)/,")"):(x.verb&&x.verb!=="stopped"?x.verb+" ":"")+x.target;
+  const rows=actAll?a:a.slice(0,10);
+  $("#actMore").hidden=a.length<=10;$("#actMoreBtn").textContent=actAll?"Show less":`Show all (${a.length})`;
+  $("#actions").innerHTML=a.length?`<table><tr><th>When</th><th>By</th><th>Person</th><th>What</th><th>Reason</th><th>Result</th></tr>`+rows.map(x=>`<tr><td>${new Date(x.t*1000).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</td><td>${esc(who(x.admin))}</td><td>${x.user?`<span class="ucell"><i style="background:${col(x.user)}"></i>${esc(nm(x.user))}</span>`:/notice|restart/.test(x.verb||"")?"Everyone":"–"}</td><td>${esc(what(x))}</td><td style="white-space:normal;min-width:140px">${esc(det(x)||"–")}</td><td>${x.ok?pill("ok","Done"):pill("warn",x.action&&x.action.endsWith("_person")?"Needs a look":"Nothing done")}</td></tr>`).join("")+`</table>`:'<div class="empty">No admin actions yet.</div>';
+}
+
+/* ---------------- drawer ---------------- */
+function openDrawer(u){openUser=u;$("#drawer").classList.add("on");$("#scrim").classList.add("on");$("#drawer").setAttribute("aria-hidden","false");renderDrawer();$("#dClose").focus();}
+function closeDrawer(){openUser=null;$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");$("#drawer").setAttribute("aria-hidden","true");}
+function renderDrawer(soft){
+  const u=S&&S.users.find(x=>x.user===openUser);if(!u)return;
+  $("#dAv").outerHTML=av(u.user,"lg").replace('class="av lg"','class="av lg" id="dAv"');
+  $("#dName").textContent=u.name;$("#dUser").textContent=u.user+(u.online?" · online":" · offline");
+  const act=S.me&&S.me.admin, procs=S.procs.filter(p=>p.user===u.user);
+  const keepScroll=$("#dBody").scrollTop;
+  $("#dBody").innerHTML=`
+   <div class="card"><div class="chans" style="margin-bottom:12px">${chanPills(u)}</div>
+     <div class="metrics"><div class="metric"><div class="k">CPU cores</div><div class="v">${cores(u.cpu)}</div></div><div class="metric"><div class="k">Memory</div><div class="v">${gb(u.rss)}</div></div><div class="metric"><div class="k">GPU</div><div class="v">${u.gpu_sm?Math.round(u.gpu_sm)+"%":"–"}</div></div><div class="metric"><div class="k">GPU mem</div><div class="v">${u.gpu_mem?mib(u.gpu_mem):"–"}</div></div></div>
+     <div class="last" style="margin-top:10px">${lastLine(u)} · ${u.procs} processes${u.kernels?` · ${u.kernels} Jupyter kernel${u.kernels>1?"s":""}`:""}</div>
+     <div class="lim" style="margin-top:6px">Limits: ${esc(limTxt(u.limit))}${u.disk?` · Disk ${gb(u.disk.bytes)}`:""} · <a href="#admin-log" data-close>Change limits</a></div>
+     ${(u.warnings||[]).length?`<div style="margin-top:6px">${u.warnings.map(w=>`<span class="wtag">${esc(w)}</span>`).join("")}</div>`:""}</div>
+   <div class="card"><div class="card-h"><h2>Usage</h2><span class="muted" style="font-size:12.5px">Same range as Overview (${range})</span></div>
+     <div class="grid3"><div><div class="muted" style="font-size:12px">CPU cores</div><div class="chart" id="dCpu"></div></div><div><div class="muted" style="font-size:12px">Memory (GB)</div><div class="chart" id="dMem"></div></div><div><div class="muted" style="font-size:12px">GPU memory (MB)</div><div class="chart" id="dGpu"></div></div></div></div>
+   <div class="card"><div class="card-h"><h2>Sessions</h2><div class="right"><div class="seg" id="dSeg"><button data-r="24" aria-pressed="${tlRange==24}">24 hours</button><button data-r="168" aria-pressed="${tlRange==168}">7 days</button></div></div></div>${timelineHTML([u.user],tlRange)}
+     <div style="margin-top:10px">${E?E.events.filter(e=>e.user===u.user).slice(-8).reverse().map(e=>`<div class="ev"><span class="tm">${hhmm(e.t)}</span>${evIcon(e.channel)}<div>${esc(e.label)}</div><span class="faint who2" style="font-size:12px">${ago(e.t)}</span></div>`).join("")||'<div class="note">No sign-ins in the last 7 days.</div>':""}</div></div>
+   <div class="card danger-zone"><div class="card-h"><h2>Stop work</h2>${act?"":'<span class="chip viewonly">View only</span>'}</div>
+     <div class="acts">
+       <button class="btn danger" data-act="stop_lab" ${act&&u.lab?"":"disabled"}>Stop JupyterLab server</button>
+       <button class="btn danger" data-act="end_desktop" ${act&&u.desktop?"":"disabled"}>End desktop session</button>
+       <button class="btn danger solid" data-act="stop_all" ${act&&u.procs&&u.user!=="hostadmin"?"":"disabled"}>Stop everything</button>
+     </div>
+     <p class="note" style="margin:10px 0 0">Unsaved work is lost. Ask ${esc(u.name)} first when you can. Every stop is recorded in the Admin log.</p></div>
+   <div class="card dproc"><div class="card-h"><h2>Processes</h2><span class="muted" style="font-size:12.5px">${procs.length} running</span></div>
+     <div class="plist">${procs.filter(p=>p.cpu>=0.2||p.rss>=100*2**20||p.gpu_mem||/Jupyter|python/.test(p.name)).slice(0,40).map(p=>procCard(p,false)).join("")||'<div class="empty">Nothing active</div>'}</div>
+     <div class="tw"><table><tr><th>Process</th><th class="r">PID</th><th class="r">CPU</th><th class="r">Memory</th><th class="r">GPU</th><th class="r">GPU mem</th><th class="r">Running for</th><th></th></tr>${procs.filter(p=>p.cpu>=0.2||p.rss>=100*2**20||p.gpu_mem||/Jupyter|python/.test(p.name)).slice(0,60).map(p=>procRow(p,false)).join("")||'<tr><td colspan="8" class="empty">Nothing active</td></tr>'}</table></div></div>`;
+  $("#dBody").scrollTop=keepScroll;
+  if(H&&H.users[u.user]){const rows=H.users[u.user],t=rows.map(r=>r[0]),c=col(u.user);
+    chart($("#dCpu"),{t,series:[{name:"CPU cores",color:c,values:rows.map(r=>r[1]/100)}],fmt:v=>v.toFixed(1),height:120});
+    chart($("#dMem"),{t,series:[{name:"Memory",color:c,values:rows.map(r=>r[2])}],fmt:v=>v.toFixed(1),unit:" GB",height:120});
+    chart($("#dGpu"),{t,series:[{name:"GPU memory",color:c,values:rows.map(r=>r[3])}],fmt:v=>Math.round(v),unit:" MB",height:120});}
+}
+
+/* ---------------- actions ---------------- */
+function toast(msg,bad){const d=document.createElement("div");d.className="toast"+(bad?" bad":"");d.textContent=msg;$("#toasts").appendChild(d);setTimeout(()=>d.remove(),6000)}
+function confirmAction({title,points,okText,word,force=true,reason=true}){
+  return new Promise(res=>{
+    $("#mTitle").textContent=title;
+    $("#mBody").innerHTML=`<ul>${points.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>
+      ${reason?`<label>Reason (saved in the Admin log)<textarea id="mReason" rows="2" maxlength="200" placeholder="For example: job blocked the GPU for 2 days"></textarea></label>`:""}
+      ${word?`<label>Type <b class="mono">${esc(word)}</b> to confirm<input id="mWord" autocomplete="off"></label>`:""}
+      ${force?`<label class="tg" style="display:flex"><input type="checkbox" id="mForce"> Force stop (KILL). Use only if a normal stop does not work.</label>`:""}`;
+    $("#mOk").textContent=okText;$("#mOk").disabled=!!word;
+    if(word)$("#mWord").addEventListener("input",e=>{$("#mOk").disabled=e.target.value!==word});
+    const dlg=$("#dlg");const done=v=>{dlg.close();res(v)};
+    $("#mCancel").onclick=()=>done(null);
+    $("#dlgForm").onsubmit=e=>{e.preventDefault();done({reason:$("#mReason")?$("#mReason").value:"",force:$("#mForce")?$("#mForce").checked:false,confirm:word?$("#mWord").value:undefined})};
+    dlg.addEventListener("cancel",()=>res(null),{once:true});
+    dlg.showModal();setTimeout(()=>{const f=word?$("#mWord"):$("#mReason")||$("#mOk");f&&f.focus()},30);
+  });
+}
+async function post(body,quiet){
+  let d={ok:false},status=0;
+  try{const r=await fetch("api/action",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Spark-Action":"1"},body:JSON.stringify(body)});
+    status=r.status;d=await r.json().catch(()=>({message:"Unexpected answer from Spark."}));
+    if(!(quiet&&d.needs_confirm))toast(d.message||("HTTP "+r.status),!r.ok||!d.ok);}
+  catch(e){toast("Could not reach Spark. Nothing was changed.",true)}
+  setTimeout(loadStatus,1500);setTimeout(loadEvents,2500);
+  return {...d,status};
+}
+async function saveLimits(u){
+  const v=id=>$(id).value.trim();
+  const body={action:"set_limits",user:u,mem_gb:v("#lm-"+u),cpu:v("#lc-"+u),gpu_gb:v("#lg-"+u)};
+  const r=await post(body,true);
+  if(r.needs_confirm){const c=await confirmAction({title:"Set a limit below current use?",points:[r.message,"Programs that need more memory may be stopped by the system."],okText:"Set limit",force:false});
+    if(c){await post({...body,confirm_low:true,reason:c.reason});}}
+  if(r.ok||r.needs_confirm)limBuilt="";
+}
+document.addEventListener("click",async e=>{
+  if(e.target.closest("[data-close]")){closeDrawer();return;}
+  const sl=e.target.closest("[data-savelim]");
+  if(sl&&!sl.disabled){saveLimits(sl.dataset.savelim);return;}
+  const hj=e.target.closest("[data-hidejob]");
+  if(hj){hiddenJobs.add(hj.dataset.hidejob);renderAccounts(S.me&&S.me.admin);return;}
+  const rm=e.target.closest("[data-rmuser]");
+  if(rm&&!rm.disabled){const u=rm.dataset.rmuser,p=(S.accounts.people||[]).find(x=>x.user===u)||{name:u};
+    const c=await confirmAction({title:`Remove ${p.name}?`,points:["Their email is removed from Cloudflare, so they cannot open JupyterLab or the desktop.","Their desktop login, JupyterLab access and all running programs are stopped.",`Their Linux account and ALL files in /home/${u} are deleted. This cannot be undone.`,"Copy anything you need from their folder first."],okText:"Remove and delete files",word:u,force:false});
+    if(c)post({action:"remove_person",user:u,confirm:c.confirm,reason:c.reason});return;}
+  const rb2=e.target.closest("[data-restart]");
+  if(rb2&&!rb2.disabled){const k=rb2.dataset.restart;
+    const cfg=k==="hub"?{title:"Restart JupyterHub?",points:["Sign-in and starting servers stop for about 10 seconds.","Open notebooks keep running."],okText:"Restart JupyterHub"}:
+      {title:"Restart the remote desktop gateway?",points:["Everyone on the remote desktop is disconnected for about 30 seconds.","Their desktop sessions are kept. They can reconnect."],okText:"Restart desktop"};
+    const c=await confirmAction({...cfg,force:false});if(c)post({action:k==="hub"?"restart_hub":"restart_desktop",reason:c.reason});return;}
+  const bar=e.target.closest(".tl-bar");
+  if(bar){toast(bar.getAttribute("title"));return;}
+  const k=e.target.closest("[data-kill]");
+  if(k&&!k.disabled){const who=nm(k.dataset.user);
+    const c=await confirmAction({title:`Stop ${k.dataset.name}?`,points:[`Process ${k.dataset.kill} belongs to ${who}.`,"It gets a normal stop signal first, so it can save and exit.","Unsaved results in this process will be lost."],okText:"Stop process"});
+    if(c)post({action:"kill_pid",pid:+k.dataset.kill,start:+k.dataset.start,...c});return;}
+  const a=e.target.closest("[data-act]");
+  if(a&&!a.disabled&&openUser){const u=S.users.find(x=>x.user===openUser);const n=u.name;
+    const cfg={stop_lab:{title:`Stop ${n}'s JupyterLab server?`,points:["All open notebooks and kernels close.","Unsaved notebook changes are lost. Saved files stay.",`${n} can start it again from the Hub.`],okText:"Stop JupyterLab"},
+      end_desktop:{title:`End ${n}'s desktop session?`,points:["Signs them out of the remote desktop.","Programs open in that desktop close. Unsaved work is lost.",`${n} can sign in again any time.`],okText:"End session"},
+      stop_all:{title:`Stop everything ${n} is running?`,points:[`Stops all ${u.procs} processes owned by ${u.user}: JupyterLab, desktop, SSH, background jobs.`,"Unsaved work is lost.","Their account and files are not changed."],okText:"Stop everything",word:u.user}}[a.dataset.act];
+    const c=await confirmAction(cfg);if(c)post({action:a.dataset.act,user:openUser,...c});return;}
+  const p=e.target.closest("[data-user]");
+  if(p&&(p.classList.contains("who")||p.classList.contains("person")||p.classList.contains("tl-name"))){openDrawer(p.dataset.user);return;}
+  const th=e.target.closest("th.sort");
+  if(th){const k=th.dataset.k;sortDir=(sortK===k&&sortDir==="desc")?"asc":"desc";sortK=k;$$("th.sort").forEach(x=>x.removeAttribute("data-dir"));th.dataset.dir=sortDir;renderProcs();return;}
+  const rb=e.target.closest("#rangeSeg button");
+  if(rb){range=rb.dataset.r;$$("#rangeSeg button").forEach(b=>b.setAttribute("aria-pressed",b===rb));loadHistory();return;}
+  const tb=e.target.closest("#tlSeg button,#dSeg button");
+  if(tb){tlRange=+tb.dataset.r;$$("#tlSeg button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===tlRange));renderActivity();if(openUser)renderDrawer();return;}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&openUser&&!$("#dlg").open)closeDrawer();
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches(".who,.person")){e.preventDefault();openDrawer(e.target.dataset.user);}
+});
+$("#dClose").onclick=closeDrawer;$("#scrim").onclick=closeDrawer;
+["#pSearch","#pUser","#pIdle"].forEach(s=>$(s).addEventListener("input",()=>S&&renderProcs()));
+["#eUser","#eChan"].forEach(s=>$(s).addEventListener("input",renderActivity));
+$("#nPost").onclick=async()=>{const text=$("#nText").value.trim();const channels=[["#nHub","hub"],["#nDesk","desktop"],["#nSsh","ssh"]].filter(([s])=>$(s).checked).map(([,c])=>c);
+  if(!text){toast("Write a message first.",true);return}
+  const r=await post({action:"post_notice",text,channels});if(r.ok)$("#nText").value="";};
+$("#nClear").onclick=()=>post({action:"clear_notice"});
+$("#aSaveUrl").onclick=async()=>{const url=$("#aUrl").value.trim();if(!url){toast("Paste the Teams link first.",true);return}
+  const r=await post({action:"set_alerts",url});if(r.ok)$("#aUrl").value="";};
+$("#aRemove").onclick=async()=>{const c=await confirmAction({title:"Remove the Teams link?",points:["Spark stops sending alerts to Teams.","You can paste the link again later."],okText:"Remove",force:false,reason:false});if(c)post({action:"set_alerts",remove:true});};
+$("#aSave").onclick=()=>post({action:"set_alerts",down:$("#aDown").checked,share:$("#aShare").checked,space:$("#aSpace").checked,actions:$("#aActs").checked,share_min:+$("#aMin").value||30});
+$("#aTest").onclick=()=>post({action:"test_alert"});
+let userTouched=false;
+$("#rUser").addEventListener("input",()=>userTouched=true);
+$("#rName").addEventListener("input",()=>{if(!userTouched)$("#rUser").value=($("#rName").value.trim().split(/\s+/)[0]||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g,"").slice(0,20);});
+$("#rAdd").onclick=async()=>{
+  const v=id=>$(id).value.trim();
+  if(v("#rPw").length<10){toast("Password: at least 10 characters.",true);return}
+  if($("#rPw").value!==$("#rPw2").value){toast("The two passwords are different.",true);return}
+  const body={action:"add_person",name:v("#rName"),user:v("#rUser"),email:v("#rEmail"),password:$("#rPw").value,lab:$("#rLab").checked,desktop:$("#rDesk").checked,mem_gb:v("#rMem"),cpu:v("#rCpu"),gpu_gb:v("#rGpu")};
+  const c=await confirmAction({title:`Create an account for ${body.name||body.user}?`,points:[`Linux username: ${body.user}`,`Email: ${body.email}`,`Access: ${[body.lab&&"JupyterLab",body.desktop&&"remote desktop"].filter(Boolean).join(" and ")}`,body.lab?"JupyterHub restarts for a few seconds. Open notebooks keep running.":"No JupyterHub restart needed."],okText:"Create account",force:false,reason:false});
+  if(!c)return;
+  let r=await post(body,true);
+  if(r.needs_confirm){const c2=await confirmAction({title:"Use the existing Linux account?",points:[r.message,"Its password will be set to the one you typed."],okText:"Use it",force:false,reason:false});if(!c2)return;r=await post({...body,adopt:true});}
+  if(r.ok){["#rPw","#rPw2"].forEach(s=>$(s).value="");$("#addBox").open=false;pplSig="";}
+};
+$("#pCheck").onclick=()=>post({action:"check_integrations"});
+$("#actMoreBtn").onclick=()=>{actAll=!actAll;renderActions();};
+$("#cfSave").onclick=async()=>{const t=$("#cfTok").value.trim();if(!t){toast("Paste the token first.",true);return}const r=await post({action:"set_cf_token",token:t});$("#cfTok").value="";};
+$("#pause").onclick=()=>{paused=!paused;$("#pause").textContent=paused?"Resume":"Pause";$("#pause").setAttribute("aria-pressed",paused);if(!paused)loadStatus();};
+
+/* ---------------- routing ---------------- */
+function route(){window.scrollTo(0,0);const v=(location.hash.slice(1)||"overview");const ok=$("#v-"+v)?v:"overview";
+  $$("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+ok));$$("nav a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===ok)&&a.setAttribute("aria-current","page"));
+  if(ok==="overview")setTimeout(renderCharts,0);}
+window.addEventListener("hashchange",route);route();
+let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{renderCharts();if(S)renderProcs();if(openUser)renderDrawer()},150)});
+
+loadStatus();loadHistory();loadEvents();
+setInterval(()=>{if(!paused&&!document.hidden)loadStatus()},5000);
+setInterval(()=>{if(!paused&&!document.hidden)loadHistory()},30000);
+setInterval(()=>{if(!paused&&!document.hidden)loadEvents()},60000);
+</script>
+</body>
+</html>
