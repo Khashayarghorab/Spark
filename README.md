@@ -6,6 +6,14 @@ A shared research GPU workstation has several front doors. Someone can start a n
 
 *The actual dashboard rendered with fictional researchers and sample measurements.*
 
+## Workstation hardware
+
+Spark Control runs on the NVIDIA DGX Spark shown here. Select a photo for the full-size view.
+
+| DGX Spark in its stand | Workstation | Stand |
+| --- | --- | --- |
+| [![Front view of the DGX Spark fitted into the black stand](docs/dgx-spark-in-stand.jpg)](docs/dgx-spark-in-stand.jpg) | [![DGX Spark on the desk with the chassis and front grille visible](docs/dgx-spark.jpg)](docs/dgx-spark.jpg) | [![Empty black stand showing its open frame](docs/workstation-stand.jpg)](docs/workstation-stand.jpg) |
+
 ## Source code
 
 - [Python service](spark-status/spark_status.py) — collects metrics, serves the API, records usage, and coordinates administrative actions.
@@ -15,7 +23,7 @@ A shared research GPU workstation has several front doors. Someone can start a n
 
 The source uses example account names and hostnames. The scripts assume an existing Linux workstation with JupyterHub, Guacamole, systemd, and Cloudflare Access. Adapt the accounts, protected users, service paths, hostnames, and access settings for your environment before running them.
 
-**Explore the dashboard** Â· Download [the single-file demo](demo.html) and open it in a browser. It illustrates the resource view with fictional sessions and usage figures. It works offline.
+**Explore the dashboard** · Download [the single-file demo](demo.html) and open it in a browser. It illustrates the resource view with fictional sessions and usage figures. It works offline.
 
 ## What the project does
 
