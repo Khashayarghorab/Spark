@@ -6,6 +6,10 @@ A shared research GPU workstation has several front doors. Someone can start a n
 
 *The actual dashboard rendered with fictional researchers and sample measurements.*
 
+## My contribution
+
+I wrote the Python service that tracks resource usage on our shared NVIDIA DGX Spark and built the dashboard where researchers can see their workloads. I connected Linux, JupyterHub, Guacamole, and Cloudflare Access so an administrator can set up a researcher’s account in one place. I also configured systemd user slices so each researcher’s notebook, SSH, and remote desktop sessions share one CPU and memory budget.
+
 ## Workstation hardware
 
 ![DGX Spark in its black 3D-printed stand on the left, with separate views of the workstation and stand on the right](docs/dgx-spark-product.png)
@@ -46,7 +50,3 @@ flowchart LR
 ## One resource budget per researcher
 
 A memory cap on a notebook server alone leaves desktop and shell workloads outside that budget. Spark Control uses JupyterHub's SystemdSpawner to place the notebook service in the researcher's systemd user slice alongside their other sessions. Setting `MemoryMax` and `CPUQuota` on that slice applies a shared budget across those entry points. GPU share is advisory on this workstation.
-
-## Validation
-
-The deployment handover records an end-to-end test with a disposable account. All seven onboarding steps and all six removal steps passed. The browser demo uses a fixed snapshot and models only the monitoring view.
