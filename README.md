@@ -6,6 +6,10 @@ A shared research GPU workstation has several front doors. Someone can start a n
 
 *The actual dashboard rendered with fictional researchers and sample measurements.*
 
+[Download the 81-second video demo (MP4)](https://github.com/Khashayarghorab/dgx-spark-lab-manager/releases/download/demo-video-v1/dgx-spark-lab-manager.mp4) · [English captions (SRT)](https://github.com/Khashayarghorab/dgx-spark-lab-manager/releases/download/demo-video-v1/dgx-spark-lab-manager.en.srt)
+
+Follow a fictional training job from the workstation overview to its researcher, process, and session history.
+
 ## My contribution
 
 I wrote the Python service that tracks resource usage on our shared NVIDIA DGX Spark and built the dashboard where researchers can see their workloads. I connected Linux, JupyterHub, Guacamole, and Cloudflare Access so an administrator can set up a researcher’s account in one place. I also configured systemd user slices so each researcher’s notebook, SSH, and remote desktop sessions share one CPU and memory budget.
