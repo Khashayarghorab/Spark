@@ -2,13 +2,15 @@
 
 A shared research GPU workstation has several front doors. Someone can start a notebook in JupyterHub, run a job over SSH, or work in a remote desktop. DGX Spark Lab Manager gives researchers a common view of the machine and lets administrators manage access and resources across those sessions.
 
+## Video demo
+
+[![Who’s using the GPU? Watch DGX Spark Lab Manager on YouTube](docs/youtube-thumbnail.jpg)](https://youtu.be/XI47qC8_BzE)
+
+[Watch on YouTube](https://youtu.be/XI47qC8_BzE) to see how to trace GPU activity to a researcher and their training process.
+
 ![DGX Spark Lab Manager overview with workstation health, active sessions, and CPU, memory, and GPU history](docs/dashboard.png)
 
 *The actual dashboard rendered with fictional researchers and sample measurements.*
-
-[Download the 81-second video demo (MP4)](https://github.com/Khashayarghorab/dgx-spark-lab-manager/releases/download/demo-video-v1/dgx-spark-lab-manager.mp4) · [English captions (SRT)](https://github.com/Khashayarghorab/dgx-spark-lab-manager/releases/download/demo-video-v1/dgx-spark-lab-manager.en.srt)
-
-Follow a fictional training job from the workstation overview to its researcher, process, and session history.
 
 ## My contribution
 
